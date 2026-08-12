@@ -3,9 +3,11 @@ import { Text, Center, Image, useMediaQuery } from "@chakra-ui/react";
 import SyntaxHighlighter from "react-syntax-highlighter";
 import { tomorrowNight } from "react-syntax-highlighter/dist/esm/styles/hljs";
 import React, { useEffect, useState } from "react";
-import { getSubTopicDetails } from "../../api/getStarted";
+import { getSubTopicDetails, getUserProgress, toggleUserProgress } from "../../api/getStarted";
 import useContent from "../../hooks/useContent";
-import { Box } from "@chakra-ui/react";
+import useAuth from "../../hooks/useAuth";
+import { Box, Button, useToast } from "@chakra-ui/react";
+import { CheckIcon } from "@chakra-ui/icons";
 
 function TextWithLineBreaks({ text }) {
   const lines = text.split("\n");
@@ -25,12 +27,55 @@ const SubtopicDetails = () => {
   const { subTopicSelected } = useContent();
   const [subtopic, setSubtopic] = useState();
   const [isMobile] = useMediaQuery("(max-width: 768px)");
+  const { token, user } = useAuth();
+  const toast = useToast();
+  const [isCompleted, setIsCompleted] = useState(false);
+  const [isToggling, setIsToggling] = useState(false);
+
   useEffect(() => {
     getSubTopicDetails(subTopicSelected).then((res) => {
       setSubtopic(res);
-
     });
-  }, [subTopicSelected]);
+    
+    if (token?.access) {
+      getUserProgress(token.access)
+        .then((completedIds) => {
+          setIsCompleted(completedIds.includes(parseInt(subTopicSelected)));
+        })
+        .catch((err) => {
+          console.error("Failed to fetch user progress", err);
+          setIsCompleted(false);
+        });
+    }
+  }, [subTopicSelected, token]);
+
+  const handleToggleProgress = async () => {
+    if (!token?.access) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to track your progress.",
+        status: "warning",
+        duration: 3000,
+        isClosable: true,
+      });
+      return;
+    }
+    
+    setIsToggling(true);
+    try {
+      const res = await toggleUserProgress(subTopicSelected, token.access);
+      if (res?.status === "marked") {
+        setIsCompleted(true);
+        toast({ title: "Marked as complete", status: "success", duration: 2000 });
+      } else if (res?.status === "unmarked") {
+        setIsCompleted(false);
+        toast({ title: "Marked as incomplete", status: "info", duration: 2000 });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Could not update progress", status: "error", duration: 2000 });
+    }
+    setIsToggling(false);
+  };
 
   return (
     <div
@@ -40,7 +85,28 @@ const SubtopicDetails = () => {
           : "sub text-white w-3/4 ml-[25vw] mt-[5vh] pd-12 p-5"
       }
     >
-      <div className="text-5xl font-head font-bold">{subtopic?.sub_topic}</div>
+      <div className="flex justify-between items-center w-full">
+        <div className="text-5xl font-head font-bold">{subtopic?.sub_topic}</div>
+        <Button 
+          bg={isCompleted ? "green.400" : "transparent"}
+          color={isCompleted ? "white" : "blue.300"}
+          border="2px solid"
+          borderColor={isCompleted ? "green.400" : "blue.400"}
+          _hover={{
+            bg: isCompleted ? "green.500" : "whiteAlpha.200",
+            borderColor: isCompleted ? "green.500" : "blue.300"
+          }}
+          leftIcon={isCompleted ? <CheckIcon /> : undefined}
+          onClick={handleToggleProgress}
+          isLoading={isToggling}
+          borderRadius="8px"
+          px={6}
+          fontWeight="bold"
+          transition="all 0.2s"
+        >
+          {isCompleted ? "Completed" : "Mark as Complete"}
+        </Button>
+      </div>
       <div className="pt-12">
         {subtopic?.note?.map((item, idx) => (
           <Box key={idx} marginBottom="4vh">

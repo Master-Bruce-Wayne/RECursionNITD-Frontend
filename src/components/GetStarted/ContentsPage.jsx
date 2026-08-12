@@ -9,12 +9,15 @@ import {
   Box,
   IconButton,
   useMediaQuery,
+  Progress,
+  useToast,
 } from "@chakra-ui/react";
 import { Link } from "react-router-dom";
-import { ChevronDownIcon, ChevronUpIcon } from "@chakra-ui/icons";
+import { ChevronDownIcon, ChevronUpIcon, CheckIcon } from "@chakra-ui/icons";
 import { motion, AnimatePresence } from "framer-motion";
-import { getContents } from "../../api/getStarted";
+import { getContents, getUserProgress, toggleUserProgress } from "../../api/getStarted";
 import useLoading from "../../hooks/useLoading";
+import useAuth from "../../hooks/useAuth";
 import Loader from "../Loader";
 
 const darkenColor = (hex, amount) => {
@@ -38,8 +41,56 @@ const ContentsPage = () => {
   const [visibleContainer, setVisibleContainer] = useState(null);
   const [reduceContainerSize, setReduceContainerSize] = useState(false);
   const [openTopic, setOpenTopic] = useState(null);
+  const { token, user } = useAuth();
+  const [completedSubtopics, setCompletedSubtopics] = useState([]);
+  const toast = useToast();
+  const [isToggling, setIsToggling] = useState(false);
 
   const [isMobile] = useMediaQuery("(max-width: 1013px)");
+
+  const handleToggle = async (subtopicId) => {
+    // handles login before tracking progress
+    if (!token?.access) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to track your progress.",
+        status: "warning",
+        duration: 3000,
+        isClosable: true,
+      });
+      return;
+    }
+    if (isToggling) return;
+    
+    setIsToggling(true);
+    try {
+      const res = await toggleUserProgress(subtopicId, token.access);
+      if (res?.status === "marked") {
+        setCompletedSubtopics((prev) => [...prev, subtopicId]);
+        toast({ title: "Marked as complete", status: "success", duration: 2000 });
+      } else if (res?.status === "unmarked") {
+        setCompletedSubtopics((prev) => prev.filter(id => id !== subtopicId));
+        toast({ title: "Marked as incomplete", status: "info", duration: 2000 });
+      }
+    } catch (e) {
+      toast({ title: "Error", description: "Could not update progress", status: "error", duration: 2000 });
+    }
+    setIsToggling(false);
+  };
+
+  // computes level progress
+  const getLevelProgress = (level) => {
+    let totalSubtopics = 0;
+    let completedCount = 0;
+    level.topic?.forEach((t) => {
+      t.subtopic?.forEach((s) => {
+        totalSubtopics++;
+        if (completedSubtopics.includes(s.id)) completedCount++;
+      });
+    });
+    if (totalSubtopics === 0) return 0;
+    return Math.round((completedCount / totalSubtopics) * 100);
+  };
 
   const toggleVisibility = (index) => {
     setVisibleContainer(visibleContainer === index ? null : index);
@@ -60,6 +111,22 @@ const ContentsPage = () => {
       setLoading(false);
     });
   }, []);
+
+  // refetch for changes in token
+  useEffect(() => {
+    if (token?.access) {
+      getUserProgress(token.access)
+        .then((ids) => {
+          setCompletedSubtopics(ids);
+        })
+        .catch((err) => {
+          console.error("Failed to fetch user progress", err);
+          setCompletedSubtopics([]);
+        });
+    } else {
+      setCompletedSubtopics([]);
+    }
+  }, [token]);
 
   if (loading) {
     return <Loader />;
@@ -167,9 +234,30 @@ const ContentsPage = () => {
                         padding: "1em",
                         overflow: "hidden",
                         position: "relative",
+                        textAlign: "left",
                         zIndex: 1,
                       }}
                     >
+                        <Box mb={4} mt={2}>
+                          <Flex justify="space-between">
+                            <Text fontSize="sm" fontWeight="bold">Level Progress</Text>
+                            <Text fontSize="sm" fontWeight="bold">{getLevelProgress(level)}%</Text>
+                          </Flex>
+                          <Progress 
+                            value={getLevelProgress(level)} 
+                            colorScheme="green" 
+                            size="sm" 
+                            bg="blackAlpha.300" 
+                            borderRadius="md" 
+                            mt={1} 
+                            justifyContent="flex-start"
+                            sx={{
+                              "& > div": {
+                                marginLeft: "0 !important",
+                              }
+                            }}
+                          />
+                        </Box>
                       {level?.topic?.map((topic, topicIndex) => (
                         <Box key={topicIndex} marginY="5px">
                           <Flex alignItems="center">
@@ -221,12 +309,13 @@ const ContentsPage = () => {
                             }
                           >
                             {topic?.subtopic?.map((subtopic, subtopicIndex) => (
-                              <Text
-                                fontSize="md"
+                              <Flex
+                                align="center"
                                 key={subtopicIndex}
                                 width="90%"
                                 marginLeft="1em"
-                                padding="3px"
+                                padding="6px"
+                                marginY="4px"
                                 borderRadius="8px"
                                 _hover={{
                                   background: darkenColor(
@@ -235,12 +324,43 @@ const ContentsPage = () => {
                                   ),
                                 }}
                               >
-                                <Link to={`/get_started/${subtopic.id}`}>
-                                  <Text color="#10344F" fontWeight="bold">
-                                    • {subtopic.sub_topic}
-                                  </Text>
-                                </Link>
-                              </Text>
+                                <Flex 
+                                  as="button" 
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleToggle(subtopic.id);
+                                  }}
+                                  w="20px"
+                                  h="20px"
+                                  mr={3}
+                                  mt="2px"
+                                  borderRadius="4px"
+                                  border="2px solid"
+                                  borderColor={completedSubtopics.includes(subtopic.id) ? "green.400" : "whiteAlpha.600"}
+                                  bg={completedSubtopics.includes(subtopic.id) ? "green.400" : "transparent"}
+                                  align="center"
+                                  justify="center"
+                                  cursor="pointer"
+                                  transition="all 0.2s"
+                                  _hover={{
+                                    borderColor: "green.300",
+                                    bg: completedSubtopics.includes(subtopic.id) ? "green.300" : "whiteAlpha.200"
+                                  }}
+                                  flexShrink={0}
+                                >
+                                  {completedSubtopics.includes(subtopic.id) && (
+                                    <CheckIcon w="12px" h="12px" color="white" />
+                                  )}
+                                </Flex>
+                                <Box flex="1" textAlign="left" display="flex" alignItems="center">
+                                  <Link to={`/get_started/${subtopic.id}`} style={{ width: "100%" }}>
+                                    <Text color="#10344F" fontWeight="bold" fontSize="md" lineHeight="1.2">
+                                      {subtopic.sub_topic}
+                                    </Text>
+                                  </Link>
+                                </Box>
+                              </Flex>
                             ))}
                           </Collapse>
                         </Box>
@@ -377,9 +497,30 @@ const ContentsPage = () => {
                         padding: "1em",
                         overflow: "hidden",
                         position: "relative",
+                        textAlign: "left",
                         zIndex: 1,
                       }}
                     >
+                        <Box mb={4} mt={2}>
+                          <Flex justify="space-between">
+                            <Text fontSize="sm" fontWeight="bold">Level Progress</Text>
+                            <Text fontSize="sm" fontWeight="bold">{getLevelProgress(level)}%</Text>
+                          </Flex>
+                          <Progress 
+                            value={getLevelProgress(level)} 
+                            colorScheme="green" 
+                            size="sm" 
+                            bg="blackAlpha.300" 
+                            borderRadius="md" 
+                            mt={1} 
+                            justifyContent="flex-start"
+                            sx={{
+                              "& > div": {
+                                marginLeft: "0 !important",
+                              }
+                            }}
+                          />
+                        </Box>
                       {level?.topic?.map((topic, topicIndex) => (
                         <Box key={topicIndex} marginY="5px">
                           <Flex alignItems="center">
@@ -431,12 +572,13 @@ const ContentsPage = () => {
                             }
                           >
                             {topic?.subtopic?.map((subtopic, subtopicIndex) => (
-                              <Text
-                                fontSize="md"
+                              <Flex
+                                align="center"
                                 key={subtopicIndex}
                                 width="90%"
                                 marginLeft="4em"
-                                padding="3px"
+                                padding="6px"
+                                marginY="4px"
                                 borderRadius="8px"
                                 _hover={{
                                   background: darkenColor(
@@ -445,12 +587,43 @@ const ContentsPage = () => {
                                   ),
                                 }}
                               >
-                                <Link to={`/get_started/${subtopic.id}`}>
-                                  <Text color="#10344F" fontWeight="bold">
-                                    • {subtopic.sub_topic}
-                                  </Text>
-                                </Link>
-                              </Text>
+                                <Flex 
+                                  as="button" 
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleToggle(subtopic.id);
+                                  }}
+                                  w="20px"
+                                  h="20px"
+                                  mr={3}
+                                  mt="2px"
+                                  borderRadius="4px"
+                                  border="2px solid"
+                                  borderColor={completedSubtopics.includes(subtopic.id) ? "green.400" : "whiteAlpha.600"}
+                                  bg={completedSubtopics.includes(subtopic.id) ? "green.400" : "transparent"}
+                                  align="center"
+                                  justify="center"
+                                  cursor="pointer"
+                                  transition="all 0.2s"
+                                  _hover={{
+                                    borderColor: "green.300",
+                                    bg: completedSubtopics.includes(subtopic.id) ? "green.300" : "whiteAlpha.200"
+                                  }}
+                                  flexShrink={0}
+                                >
+                                  {completedSubtopics.includes(subtopic.id) && (
+                                    <CheckIcon w="12px" h="12px" color="white" />
+                                  )}
+                                </Flex>
+                                <Box flex="1" textAlign="left" display="flex" alignItems="center">
+                                  <Link to={`/get_started/${subtopic.id}`} style={{ width: "100%" }}>
+                                    <Text color="#10344F" fontWeight="bold" fontSize="md" lineHeight="1.2">
+                                      {subtopic.sub_topic}
+                                    </Text>
+                                  </Link>
+                                </Box>
+                              </Flex>
                             ))}
                           </Collapse>
                         </Box>

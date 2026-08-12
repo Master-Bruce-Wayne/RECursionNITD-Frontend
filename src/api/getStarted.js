@@ -36,3 +36,29 @@ export const getSubTopicDetails = async (subTopic) => {
   });
   return response.data;
 };
+
+export const getUserProgress = async (token) => {
+  if (!token) return [];
+  const response = await axios.get(`${GET_STARTED_URL}/progress/`, {
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return response.data.completed_subtopics;
+};
+
+export const toggleUserProgress = async (subtopicId, token) => {
+  if (!token) return;
+  const response = await axios.post(
+    `${GET_STARTED_URL}/progress/`,
+    { subtopic_id: subtopicId },
+    {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+  return response.data;
+};
