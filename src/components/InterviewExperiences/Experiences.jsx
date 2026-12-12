@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { FiArrowLeft, FiArrowRight, FiEdit3, FiSearch } from "react-icons/fi";
-import { GetNextExperiences, SearchExp } from "../../api/experiences";
+import { FiEdit3, FiSearch } from "react-icons/fi";
+import { SearchExp } from "../../api/experiences";
 import classroom from "../../assets/images/Codingclasses.jpg";
+import Pagination, { apiPageCount } from "../Pagination";
 import IECard from "./IECard";
 import SearchExperiences from "./SearchExperiences";
 import "./experiences.css";
@@ -11,7 +12,6 @@ const Experiences = () => {
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
   const [search, setSearch] = useState("");
-  const [pageUrl, setPageUrl] = useState(null);
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState(search);
   const [data, setData] = useState(null);
@@ -24,10 +24,7 @@ const Experiences = () => {
     let active = true;
     setStatus("loading");
     const terms = [company, search].filter(Boolean).join(" ");
-    const request = pageUrl
-      ? GetNextExperiences(pageUrl)
-      : SearchExp(null, role, terms);
-    request
+    SearchExp(null, role, terms, page)
       .then((response) => {
         if (!Array.isArray(response?.results)) throw new Error("Invalid page");
         if (active) {
@@ -41,13 +38,12 @@ const Experiences = () => {
     return () => {
       active = false;
     };
-  }, [company, role, search, pageUrl, attempt]);
+  }, [company, role, search, page, attempt]);
 
   const changeFilters = (changes) => {
     setSearch(draft.trim());
     setCompany(changes.company ?? company);
     setRole(changes.type ?? role);
-    setPageUrl(null);
     setPage(1);
   };
 
@@ -56,12 +52,10 @@ const Experiences = () => {
     setCompany("");
     setRole("");
     setSearch("");
-    setPageUrl(null);
     setPage(1);
   };
 
   const turnPage = (number) => {
-    setPageUrl(number > page ? data.next : data.previous);
     setPage(number);
     resultsRef.current?.focus({ preventScroll: true });
     resultsRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
@@ -126,24 +120,10 @@ const Experiences = () => {
               ))}
             </ul>
             {(data.previous || data.next) && (
-              <nav
-                className="archive-pagination"
-                aria-label="Interview experience pages"
-              >
-                <button
-                  disabled={!data.previous}
-                  onClick={() => turnPage(page - 1)}
-                >
-                  <FiArrowLeft /> Previous
-                </button>
-                <span>Page {page}</span>
-                <button
-                  disabled={!data.next}
-                  onClick={() => turnPage(page + 1)}
-                >
-                  Next <FiArrowRight />
-                </button>
-              </nav>
+              <div className="mt-8">
+                <Pagination label="Interview experience pages" page={page}
+                  totalPages={apiPageCount(data, page)} onPageChange={turnPage} />
+              </div>
             )}
           </>
         ) : (

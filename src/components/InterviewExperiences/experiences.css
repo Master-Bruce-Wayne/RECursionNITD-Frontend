@@ -83,8 +83,7 @@
   letter-spacing: -0.03em;
   scroll-margin-top: 90px;
 }
-.archive-section-heading > span,
-.archive-pagination span {
+.archive-section-heading > span {
   color: var(--archive-muted);
   font-size: 0.84rem;
   font-variant-numeric: tabular-nums;
@@ -263,14 +262,6 @@
 .archive-entry:hover .archive-row-arrow {
   color: var(--archive-blue);
 }
-.archive-pagination {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 24px;
-  margin-top: 26px;
-}
-.archive-pagination button,
 .archive-message button,
 .archive-message a {
   display: inline-flex;
@@ -282,10 +273,6 @@
   color: #a1dfff;
   font-weight: 600;
   font-size: 0.86rem;
-}
-.archive-pagination button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 .archive-message {
   padding: 42px 12px;

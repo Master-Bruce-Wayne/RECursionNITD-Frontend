@@ -7,7 +7,6 @@ import {
   Flex,
   HStack,
   Button,
-  IconButton,
   Input,
   InputGroup,
   InputLeftElement,
@@ -24,10 +23,6 @@ import {
   FaSearch,
   FaSyncAlt,
   FaExternalLinkAlt,
-  FaChevronLeft,
-  FaChevronRight,
-  FaAngleDoubleLeft,
-  FaAngleDoubleRight,
   FaTrophy,
 } from "react-icons/fa";
 import { SiCodeforces, SiCodechef } from "react-icons/si";
@@ -36,6 +31,7 @@ import {
   refreshLeaderboard,
   getLeaderboardCooldown,
 } from "../../api/leaderboard";
+import Pagination from "../Pagination";
 import "./Leaderboard.css";
 
 // Official Codeforces rating & rank color mapping
@@ -287,23 +283,6 @@ const Leaderboard = () => {
     const startIndex = (validCurrentPage - 1) * pageSize;
     return data.slice(startIndex, startIndex + pageSize);
   }, [data, validCurrentPage, pageSize, isDataReady]);
-
-  // Generate page numbers for pagination controls
-  const getPageNumbers = () => {
-    const pages = [];
-    const maxVisible = 5;
-    let start = Math.max(1, validCurrentPage - Math.floor(maxVisible / 2));
-    let end = Math.min(totalPages, start + maxVisible - 1);
-
-    if (end - start + 1 < maxVisible) {
-      start = Math.max(1, end - maxVisible + 1);
-    }
-
-    for (let i = start; i <= end; i++) {
-      pages.push(i);
-    }
-    return pages;
-  };
 
   return (
     <Box
@@ -989,97 +968,8 @@ const Leaderboard = () => {
                   </Select>
                 </HStack>
 
-                {/* Page Navigation Buttons */}
-                <HStack spacing={1} m="0" justify={{ base: "center", md: "flex-end" }} w={{ base: "100%", md: "auto" }} flexWrap="wrap">
-                  <IconButton
-                    size="sm"
-                    icon={<FaAngleDoubleLeft />}
-                    aria-label="First page"
-                    isDisabled={validCurrentPage === 1}
-                    onClick={() => setCurrentPage(1)}
-                    variant="ghost"
-                    color="#B3B1AD"
-                    _hover={{ bg: "#313131", color: "#ffffff" }}
-                    m="0"
-                  />
-                  <IconButton
-                    size="sm"
-                    icon={<FaChevronLeft />}
-                    aria-label="Previous page"
-                    isDisabled={validCurrentPage === 1}
-                    onClick={() =>
-                      setCurrentPage((prev) => Math.max(1, prev - 1))
-                    }
-                    variant="ghost"
-                    color="#B3B1AD"
-                    _hover={{ bg: "#313131", color: "#ffffff" }}
-                    m="0"
-                  />
-
-                  {getPageNumbers().map((pageNum) => (
-                    <Button
-                      key={pageNum}
-                      size="sm"
-                      variant={
-                        validCurrentPage === pageNum ? "solid" : "ghost"
-                      }
-                      bg={
-                        validCurrentPage === pageNum
-                          ? "#58CDFF"
-                          : "transparent"
-                      }
-                      color={
-                        validCurrentPage === pageNum ? "#000000" : "#B3B1AD"
-                      }
-                      fontWeight={
-                        validCurrentPage === pageNum ? "bold" : "normal"
-                      }
-                      _hover={{
-                        bg:
-                          validCurrentPage === pageNum
-                            ? "#34aaff"
-                            : "#313131",
-                        color:
-                          validCurrentPage === pageNum
-                            ? "#000000"
-                            : "#ffffff",
-                      }}
-                      onClick={() => setCurrentPage(pageNum)}
-                      minW="32px"
-                      px={2}
-                      m="0"
-                    >
-                      {pageNum}
-                    </Button>
-                  ))}
-
-                  <IconButton
-                    size="sm"
-                    icon={<FaChevronRight />}
-                    aria-label="Next page"
-                    isDisabled={validCurrentPage === totalPages}
-                    onClick={() =>
-                      setCurrentPage((prev) =>
-                        Math.min(totalPages, prev + 1)
-                      )
-                    }
-                    variant="ghost"
-                    color="#B3B1AD"
-                    _hover={{ bg: "#313131", color: "#ffffff" }}
-                    m="0"
-                  />
-                  <IconButton
-                    size="sm"
-                    icon={<FaAngleDoubleRight />}
-                    aria-label="Last page"
-                    isDisabled={validCurrentPage === totalPages}
-                    onClick={() => setCurrentPage(totalPages)}
-                    variant="ghost"
-                    color="#B3B1AD"
-                    _hover={{ bg: "#313131", color: "#ffffff" }}
-                    m="0"
-                  />
-                </HStack>
+                <Pagination label="Leaderboard pages" page={validCurrentPage}
+                  totalPages={totalPages} onPageChange={setCurrentPage} />
               </Flex>
             )}
           </div>
