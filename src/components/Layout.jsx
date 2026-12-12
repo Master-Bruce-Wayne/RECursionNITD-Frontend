@@ -22,6 +22,7 @@ import { keyframes } from "@emotion/react";
 import { HamburgerIcon, CloseIcon } from "@chakra-ui/icons";
 import Footer from "./Footer";
 import CodingBackground from "./CodingBackground";
+import BrandIntro from "./BrandIntro";
 import { getProfile } from "../api/userInfo";
 import logo from "../assets/images/logoInverted.png";
 
@@ -58,6 +59,13 @@ const Layout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
+  const isHomePage = location.pathname === "/" || location.pathname === "/home";
+  const [introActive, setIntroActive] = useState(isHomePage);
+  const handleIntroComplete = useCallback(() => setIntroActive(false), []);
+
+  useEffect(() => {
+    setIntroActive(isHomePage);
+  }, [isHomePage]);
 
   const toggleMenu = () => setIsOpen((prev) => !prev);
 
@@ -142,7 +150,8 @@ const Layout = () => {
       {/* Unified Ambient Glass Canvas */}
       <div className="glass-ambient-bg" />
       <div className="glass-ambient-grid" />
-      <CodingBackground />
+      {(!isHomePage || !introActive) && <CodingBackground />}
+      {isHomePage && <BrandIntro onComplete={handleIntroComplete} />}
 
       {/* Full-Width Glassmorphic Command Bar */}
       <Box
